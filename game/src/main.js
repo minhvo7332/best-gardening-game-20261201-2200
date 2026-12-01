@@ -1,147 +1,129 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between five screens: title, play, paused, festival and game over.
-//
-// ?seed=N fixes the year's weather and pests. ?shot=start|play|festival|end (with &seed=N)
-// stages that scene instead of running the loop, paints it twice and sets
-// window.__shotReady for a screenshot.
-import { BEST_KEY, STEP } from './config.js';
-import { createRandom } from './random.js';
-import { createWorld, EVENT_DAY, EVENT_FESTIVAL, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_FESTIVAL, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-import { stageShot } from './shots.js';
+// Seedbound — the loop. One job: own the frame, the gardener's walk, and the
+// wiring between input, world and render. Screenshot staging lives in shots.js.
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
-
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+import { CANVAS_W, CANVAS_H, CROPS, GARDENER_MAX_Y } from './config.js';
+import { createWorld, applyTool, endDay, shooCrowAt, plotAt } from './world.js';
+import { bindInput, plotFromPoint } from './input.js';
+import { drawGame, plotCenter } from './render.js';
+import { stageScene } from './shots.js';
 
 const canvas = document.getElementById('game');
-const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
+const ctx = canvas.getContext('2d');
+canvas.width = CANVAS_W;
+canvas.height = CANVAS_H;
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
+const params = new URLSearchParams(window.location.search);
+const seedRaw = params.get('seed');
+const seed = seedRaw === null ? 7 : Number(seedRaw) || 7;
+const shot = params.get('shot');
+
+let state = createWorld(seed);
+
+// The gardener walks toward a target; the target's y is clamped so the avatar
+// and its tool never slide under the bottom belt.
+const gardener = { x: 640, y: 300, tx: 640, ty: 300 };
+
+function moveGardenerTo(x, y) {
+  gardener.tx = x;
+  gardener.ty = Math.min(y, GARDENER_MAX_Y);
+}
+
+function startGame() {
+  if (state.over) {
+    state = createWorld(seed);
+    gardener.x = 640;
+    gardener.y = 300;
+    gardener.tx = 640;
+    gardener.ty = 300;
+    return;
+  }
+  if (!state.started) {
+    state.started = true;
+    state.message = `Day 1, Spring. ${state.weatherByDay[0]}. Plant your first seeds — press 1, click a plot.`;
   }
 }
 
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
+function useToolOnPlot(idx) {
+  if (!state.started || state.over) return;
+  const crow = state.crows.find((c) => c.plot === idx);
+  if (crow) {
+    state.message = shooCrowAt(state, idx);
+    return;
   }
+  state.message = applyTool(state, state.tool, idx);
+  const c = plotCenter(idx);
+  moveGardenerTo(c.x, c.y);
 }
 
-function runShot(name) {
-  const scene = stageShot(name, world);
-  let painted = 0;
-  function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
-}
-
-function runGame() {
-  const input = createInput(canvas, world);
-  let screen = SCREEN_TITLE;
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
-
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each event.
-  function announce(message) {
-    status.textContent = message;
-  }
-
-  function startGame() {
-    world.reset();
-    accumulator = 0;
-    screen = SCREEN_PLAY;
-    announce('Playing. Sow seeds, water them, keep the crows away.');
-  }
-
-  function endGame() {
-    screen = SCREEN_OVER;
-    if (world.state.coins > best) {
-      best = world.state.coins;
-      saveBest(best);
-    }
-    announce(world.state.won
-      ? `You won the Golden Trowel with ${world.state.coins} coins.`
-      : `The year is over with ${world.state.coins} coins. Best ${best}.`);
-  }
-
-  function handleActions() {
-    const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && screen === SCREEN_TITLE) startGame();
-    else if (actions & ACTION_CONFIRM && screen === SCREEN_OVER) startGame();
-    else if (actions & ACTION_CONFIRM && screen === SCREEN_FESTIVAL) {
-      world.dismissFestival();
-      screen = SCREEN_PLAY;
-      announce('Back to the garden. Festival prices still apply today.');
-    } else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
-    }
-  }
-
-  function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
+bindInput(canvas, {
+  onPlot(idx) {
+    if (!state.started) {
+      startGame();
       return;
     }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_FESTIVAL) {
-      screen = SCREEN_FESTIVAL;
-      announce(`Harvest Festival! Everything sells for double today.`);
-    } else if (events & EVENT_DAY) {
-      announce(`Day ${world.state.day}, ${world.seasonName()}. ${world.state.weather}. Coins ${world.state.coins}.`);
+    useToolOnPlot(idx);
+  },
+  onBackground(x, y) {
+    if (!state.started) {
+      startGame();
+      return;
     }
+    moveGardenerTo(x, y);
+  },
+  onTool(id) {
+    state.tool = id;
+  },
+  onSeedCycle(dir) {
+    state.seedIdx = (state.seedIdx + dir + CROPS.length) % CROPS.length;
+  },
+  onNextDay() {
+    if (state.started && !state.over) endDay(state);
+  },
+  onStart() {
+    startGame();
+  },
+});
+
+// For headless playtests: the live state, reachable from the page.
+window.__seedbound = {
+  get state() {
+    return state;
+  },
+  gardener,
+};
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(50, now - last);
+  last = now;
+  const step = (dt / 16.7) * 5;
+  const dx = gardener.tx - gardener.x;
+  const dy = gardener.ty - gardener.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 1) {
+    const move = Math.min(dist, step);
+    gardener.x += (dx / dist) * move;
+    gardener.y += (dy / dist) * move;
   }
-
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    handleActions();
-    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY || screen === SCREEN_FESTIVAL) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY || screen === SCREEN_FESTIVAL)) {
-        step();
-        accumulator -= STEP;
-      }
-    } else {
-      accumulator = 0;
-    }
-    renderer.draw(world.state, screen, best);
+  if (shot) {
+    // Staged scenes are frozen: the gardener stands on its mark and the
+    // clock never moves, so two runs render the same pixels.
+    gardener.x = gardener.tx;
+    gardener.y = gardener.ty;
+    drawGame(ctx, state, { gardenerX: gardener.x, gardenerY: gardener.y, time: 1000 });
+  } else {
+    drawGame(ctx, state, { gardenerX: gardener.x, gardenerY: gardener.y, time: now });
   }
-
-  // Leaving the tab pauses a running game rather than letting crops wilt unseen.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    }
-  });
-
-  announce('Seedbound. Press Space or click to start gardening.');
   requestAnimationFrame(frame);
 }
 
-if (shot) runShot(shot);
-else runGame();
+// A staged screenshot scene plays itself through the real rules, then raises
+// the flag the screenshot script waits for.
+if (shot) {
+  stageScene(state, shot, moveGardenerTo);
+  window.__shotReady = true;
+} else {
+  window.__shotReady = false;
+}
+
+requestAnimationFrame(frame);

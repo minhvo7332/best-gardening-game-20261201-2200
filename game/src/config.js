@@ -1,65 +1,64 @@
-// Seedbound v2 — every tuning number, crop, season and colour in one place.
-// The playfield is a fixed 1280x720 logical area; the renderer scales it to
-// the window, so no rule below depends on the screen size.
-export const FIELD = { width: 1280, height: 720 };
+// Seedbound — all tuning constants: crops, seasons, tools, economy, layout.
+// One job: numbers and names. No game logic lives here.
 
-/** The simulation's fixed step, in seconds: 60 updates a second. */
-export const STEP = 1 / 60;
+export const CANVAS_W = 1280;
+export const CANVAS_H = 720;
 
-/** One game day lasts this many real seconds of play. */
-export const DAY_SECONDS = 9;
-/** Days in a season; four seasons make one year. */
-export const DAYS_PER_SEASON = 7;
-export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-/** Coins needed by the last Harvest Festival to win the year. */
-export const WIN_COINS = 600;
-/** Starting coins: enough for a first round of seeds. */
+export const COLS = 10;
+export const ROWS = 5;
+export const PLOT_COUNT = COLS * ROWS;
+
 export const START_COINS = 60;
+export const WIN_COINS = 600;
+export const DAYS_PER_SEASON = 7;
+export const YEAR_DAYS = 28;
 
-export const GRID = { cols: 10, rows: 5, x: 92, y: 148, plot: 104, gap: 6 };
+export const FESTIVAL_DAYS = [7, 14, 21, 28];
 
-/** 12 crops. grow = days from seed to ripe; price = coins when harvested. */
+// Layout (pixels). The gardener never walks below GARDENER_MAX_Y, so the
+// avatar and its watering can always stay visible above the tool belt.
+export const HUD_H = 66;
+export const GARDEN = { x: 40, y: 88, plotW: 116, plotH: 76, gap: 6 };
+export const BELT_Y = 552;
+export const GARDENER_MAX_Y = 536;
+
+// Twelve crops. days = watered days to ripen. fav = season indexes (0 Spring,
+// 1 Summer, 2 Autumn, 3 Winter) that grow a day faster; a season two steps
+// away from every favoured season grows a day slower. Sell is roughly
+// 1.7-2.2x cost: a full 50-plot allotment tended every day earns about
+// 1,000 coins over the year, so 600 by Winter's end is a real race, not a gift.
 export const CROPS = [
-  { id: 0, name: 'Tomato', short: 'Tom', seed: 4, price: 14, grow: 3, seasons: [0, 1], leaf: '#3f7d33', fruit: '#e23b2e', shape: 'vine' },
-  { id: 1, name: 'Carrot', short: 'Car', seed: 3, price: 11, grow: 2, seasons: [0, 1, 2], leaf: '#4c9a3f', fruit: '#ef7d1a', shape: 'root' },
-  { id: 2, name: 'Pumpkin', short: 'Pum', seed: 6, price: 22, grow: 4, seasons: [1, 2], leaf: '#2f6b2a', fruit: '#f08c0a', shape: 'mound' },
-  { id: 3, name: 'Lettuce', short: 'Let', seed: 2, price: 8, grow: 2, seasons: [0, 2], leaf: '#7dc383', fruit: '#a8dba8', shape: 'leafy' },
-  { id: 4, name: 'Corn', short: 'Cor', seed: 5, price: 18, grow: 4, seasons: [1], leaf: '#5da244', fruit: '#f6d743', shape: 'stalk' },
-  { id: 5, name: 'Strawberry', short: 'Str', seed: 5, price: 19, grow: 3, seasons: [0, 1], leaf: '#3e8f3a', fruit: '#e8195b', shape: 'bush' },
-  { id: 6, name: 'Sunflower', short: 'Sun', seed: 4, price: 15, grow: 3, seasons: [1], leaf: '#4c8a35', fruit: '#f7b500', shape: 'tall' },
-  { id: 7, name: 'Bean', short: 'Bea', seed: 3, price: 12, grow: 3, seasons: [0, 1, 2], leaf: '#3d7a2e', fruit: '#7ec850', shape: 'vine' },
-  { id: 8, name: 'Cabbage', short: 'Cab', seed: 3, price: 12, grow: 3, seasons: [2, 3], leaf: '#6fae6a', fruit: '#cfe8c0', shape: 'leafy' },
-  { id: 9, name: 'Pepper', short: 'Pep', seed: 4, price: 16, grow: 3, seasons: [1, 2], leaf: '#35702c', fruit: '#d7263d', shape: 'bush' },
-  { id: 10, name: 'Eggplant', short: 'Egg', seed: 5, price: 17, grow: 4, seasons: [1, 2], leaf: '#4a7d3c', fruit: '#5b2a86', shape: 'bush' },
-  { id: 11, name: 'Watermelon', short: 'Wat', seed: 7, price: 26, grow: 5, seasons: [1], leaf: '#2e6b28', fruit: '#2fae4e', shape: 'mound' },
+  { name: 'Tomato',    short: 'Tom', shape: 'vine',  cost: 5, sell: 11, days: 3, fav: [1],       fruit: '#e33e2b', leaf: '#2f7d32' },
+  { name: 'Carrot',    short: 'Car', shape: 'root',  cost: 4, sell: 8,  days: 2, fav: [0, 3],    fruit: '#f07f13', leaf: '#3d8b40' },
+  { name: 'Pumpkin',   short: 'Pum', shape: 'mound', cost: 8, sell: 17, days: 5, fav: [2],       fruit: '#ef7d1a', leaf: '#2e7d32' },
+  { name: 'Lettuce',   short: 'Let', shape: 'leafy', cost: 3, sell: 5,  days: 2, fav: [0],       fruit: '#8bc34a', leaf: '#558b2f' },
+  { name: 'Corn',      short: 'Cor', shape: 'stalk', cost: 6, sell: 13, days: 4, fav: [1],       fruit: '#ffd23e', leaf: '#388e3c' },
+  { name: 'Strawberry',short: 'Str', shape: 'bush',  cost: 6, sell: 14, days: 4, fav: [0],       fruit: '#e91e63', leaf: '#2e7d32' },
+  { name: 'Sunflower', short: 'Sun', shape: 'tall',  cost: 5, sell: 10, days: 3, fav: [1],       fruit: '#ffc400', leaf: '#33691e' },
+  { name: 'Bean',      short: 'Bea', shape: 'vine',  cost: 4, sell: 8,  days: 3, fav: [0, 1],    fruit: '#7cb342', leaf: '#2f7d32' },
+  { name: 'Cabbage',   short: 'Cab', shape: 'leafy', cost: 5, sell: 10, days: 3, fav: [2, 3],    fruit: '#aed581', leaf: '#33691e' },
+  { name: 'Pepper',    short: 'Pep', shape: 'bush',  cost: 6, sell: 13, days: 4, fav: [1],       fruit: '#c62828', leaf: '#2e7d32' },
+  { name: 'Eggplant',  short: 'Egg', shape: 'bush',  cost: 7, sell: 15, days: 5, fav: [2],       fruit: '#6a1b9a', leaf: '#2e7d32' },
+  { name: 'Watermelon',short: 'Wat', shape: 'mound', cost: 9, sell: 19, days: 6, fav: [1],       fruit: '#43a047', leaf: '#1b5e20' },
 ];
 
-/** Tools, in belt order. Keys 1-6 select; Q/E cycle the seed. */
+// Four seasons: palette + which crops they favour is read from CROPS above.
+export const SEASONS = [
+  { name: 'Spring', short: 'Sp', sky: '#bfe8c9', grass: '#79c468', soil: '#8a5a3b', accent: '#ff8fb3', hill: '#6db35e' },
+  { name: 'Summer', short: 'Su', sky: '#ffe9a8', grass: '#5fb84e', soil: '#7a4e2e', accent: '#ffcf3f', hill: '#54a844' },
+  { name: 'Autumn', short: 'Au', sky: '#f6c98f', grass: '#c98f3f', soil: '#6e4526', accent: '#e26a2c', hill: '#b57a35' },
+  { name: 'Winter', short: 'Wi', sky: '#dfe9f2', grass: '#a9c4b8', soil: '#5d4632', accent: '#7fb3d5', hill: '#93b3a5' },
+];
+
+export const WEATHERS = ['sunny', 'cloudy', 'rainy', 'stormy'];
+
 export const TOOLS = [
-  { id: 'plant', name: 'Plant', key: '1', hint: 'Click a bare plot to sow' },
-  { id: 'water', name: 'Water', key: '2', hint: 'Click a plot to water it' },
-  { id: 'compost', name: 'Compost', key: '3', hint: 'Feed a crop: +growth, +health' },
-  { id: 'prune', name: 'Prune', key: '4', hint: 'Clear aphids & slugs, revive wilt' },
-  { id: 'scarecrow', name: 'Scarecrow', key: '5', hint: 'Plant a guard: crows keep away' },
-  { id: 'harvest', name: 'Harvest', key: '6', hint: 'Click a ripe crop to pick it' },
+  { id: 'plant',     key: '1', label: 'Plant',     hint: 'sow seed' },
+  { id: 'water',     key: '2', label: 'Water',     hint: 'water plot' },
+  { id: 'compost',   key: '3', label: 'Compost',   hint: 'speed growth' },
+  { id: 'prune',     key: '4', label: 'Prune',     hint: 'clear pests' },
+  { id: 'scarecrow', key: '5', label: 'Scarecrow', hint: 'guard plot' },
+  { id: 'harvest',   key: '6', label: 'Harvest',   hint: 'collect ripe' },
 ];
 
-export const PESTS = {
-  crow: { name: 'Crow', damage: 34 },
-  aphid: { name: 'Aphids', damage: 12 },
-  slug: { name: 'Slug', damage: 18 },
-};
-
-/** Weather kinds, rolled once per day from the seeded RNG. */
-export const WEATHER = ['sunny', 'cloudy', 'rainy', 'stormy'];
-
-export const PALETTE = {
-  Spring: { skyTop: '#8ec9ee', skyBot: '#dff3d8', sun: '#ffd94d', grass: '#79c25f', grassDark: '#5da844', soil: '#6b4a2f', soilWet: '#4e3421', fence: '#a9805a', panel: '#20301c' },
-  Summer: { skyTop: '#5fb2ef', skyBot: '#ffe9a8', sun: '#ffcf2e', grass: '#5fb84a', grassDark: '#489636', soil: '#7a5233', soilWet: '#54371f', fence: '#a9805a', panel: '#20301c' },
-  Autumn: { skyTop: '#e8a35c', skyBot: '#f6ddb0', sun: '#ff9d2e', grass: '#b39a3f', grassDark: '#8f7a2c', soil: '#6e4a2c', soilWet: '#4c3018', fence: '#9c7448', panel: '#2e2413' },
-  Winter: { skyTop: '#a9c3d8', skyBot: '#e8eef2', sun: '#f2e6b8', grass: '#a8bfa4', grassDark: '#8aa386', soil: '#5d4630', soilWet: '#42301e', fence: '#8a6a4a', panel: '#1d2830' },
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-export const BEST_KEY = 'seedbound.best';
-export const COINS_KEY = 'seedbound.coins';
+export const PEST_KINDS = ['crow', 'aphid', 'slug'];

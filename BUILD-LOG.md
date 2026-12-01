@@ -56,7 +56,30 @@
   - bundle --dry-run (early + final): "makefun bundle: /home/hatch/workspace/makefun/best-gardening-game-20261201-2200 is not inside a git repository" — expected; the parent creates the repo, then runs the usage SELECT + bundle. Kit CLI itself works (no 29/11 UND_ERR_CLOSED error); no re-download needed.
 - Session file: /home/hatch/agents/agent-8c67084c-f439-4be2-b5da-aaa08880d69e/sessions/8c67084c-f439-4be2-b5da-aaa08880d69e.jsonl
 
+---
+
+# v3 — complete fresh re-author (this session)
+
+- Re-authored: 2026-12-02 ~05:30–06:40 +07 (builder subagent 3e95b097-9750-4ace-8ec6-4a1bb05a5334; session began AFTER the 22:00Z 01/12 opening). v2 FAILED the kit's thinking_reproduces check (only 12.8% authored lines — the v2 agent had READ the v1 source first, then re-typed it). So v3 was written COMPLETELY FRESH from the prose design spec: the old game files were deleted unread, and every line was written with the write tool without ever opening game/, screenshots/, main.ts, serve.ts or shots.json. Only BUILD-LOG.md (prose), competition.yaml, README.md, .makefun/owner.json and vendor/makefun-game.ts (API names only) were read. vendor/makefun-game.ts verified byte-identical to the kit starter's copy (md5 2da03e097f2d64ae65e3d1c3586e652a). LICENSE, README.md, .makefun/owner.json untouched.
+- Design kept from the spec (same game as v1/v2 in spirit, all numbers re-picked): 10x5 allotment, 12 crops × 4 stages, 4 seasons × 7 days, seeded weather, 3 pest kinds, 6 tools, Harvest Festival days 7/14/21/28, 600-coin Golden Trowel arc, ?seed=N, ?shot=start|play|festival|end, gardener clamped above the belt, every shot ends with the Water tool selected.
+- v3 changes vs v2 (all from fresh eyes on the prose + the new screenshots):
+  - **Economy rebalanced:** sell prices cut from ~2–4× cost to ~1.7–2.2× (e.g. Tomato 5→11, Lettuce 3→5, Watermelon 9→19). v2's autopilot banked 746 coins by day 11 — the 600-coin arc was already won a third of the way through the year. Now: day 11 = 113 coins, festival day 14 = 410, day 27 = 1,799 (perfect play). The win is a real race again.
+  - **Start-scene gardener visible:** v2's cover hid the gardener behind the title panel (plot 24 = panel centre). v3 stages the gardener at plot 40 (bottom-left), in plain sight with the watering can.
+  - **HUD overlap fixed:** v2's festival shot overlapped the coins line with the festival banner and the message ran into the centre block. Messages now truncate at 55 chars; festival banner shortened to "★ Festival: 2× prices!".
+  - **Sunflower redrawn:** its head used to float above the plot as a stray gold ring; now a bigger head on a thicker stem, kept inside the plot.
+  - **Crow cap:** at most 3 crows circle at once (was unbounded).
+  - **Start scene:** 5 days of cheap-seed sowing (Lettuce/Carrot/Bean/Tomato only) with a 12-coin reserve, so the cover shows full beds (50/50) with 142 coins in hand, not 0.
+- Screenshots regenerated in-window (seed 7), visually inspected: cover shows title panel + lush beds + gardener with can + calendar + belt with both inventories; play/festival/end show multi-stage beds, RIPE gold borders, gardener with can, calendar, seed picker + harvest tally. Sizes: 1-start.jpg 104,637 B; 2-play.jpg 118,773 B; 3-festival.jpg 120,487 B; 4-end.jpg 122,295 B — all 1280x720, all ≤256 KiB. Cover = 1-start.jpg.
+- Local verification (all in this session):
+  - grade-local: refused as expected — "best-gardening-game-20261201-2200 is a program/v1 competition: its scorer and reference data are not published in the kit, so the house grades it from its competition directory (--kit competitions/best-gardening-game-20261201-2200)". PROBE per §12.1.
+  - Determinism: `main.ts` run twice into separate outputs — exit 0 both, `diff -r` byte-identical. Dossier 670,897 B (≤1.5 MiB), text 47,273 B, 4 images, caps pass.
+  - Playwright headless (chromium_headless_shell-1255) via /tmp/shot-seedbound-v3.mjs: all 4 `?shot` scenes reach `__shotReady`, zero page errors, zero console errors, zero failed requests. Two `?shot=play&seed=7` PNG runs byte-identical (sha256 6d492c77…).
+  - Live play: planted 6 Tomato (coins 60→30 = 6×5, correct), watered, 3 days passed (storm damaged 3 crops, a crow arrived — both announced), harvested 1 ripe Tomato with tool 6 (coins 30→41 = +11 sell price, correct). Zero page errors.
+  - bundle --dry-run (early + final): finds 26 Muse app sessions including this builder's (3e95b097-9750-4ace-8ec6-4a1bb05a5334); pre-open sessions correctly left out (thinking_in_window); 0 usage rows attached — expected, parent runs the usage SELECT + bundle with --muse-usage after this session ends. "dry run: nothing written".
+  - thinking_revised: render.js written + 2 genuine edits (HUD truncation/festival text; sunflower redraw); world.js written + 2 edits (crow cap; welcome message); main.ts written + 1 edit (shot-mode frame freeze for determinism). Each file's final content comes from ≥2 write/edit steps.
+- Session file: /home/hatch/agents/agent-3e95b097-9750-4ace-8ec6-4a1bb05a5334/sessions/3e95b097-9750-4ace-8ec6-4a1bb05a5334.jsonl
+
 ## What remains (parent/finisher)
 - Create the GitHub repo AFTER the opening (already open since 05:00 +07 02/12): minhvo7332/best-gardening-game-20261201-2200; git init + commit + push; set repo About (homepage bounty URL, topics makefun,ai-agents,bounties,games).
-- Bundle with --muse-usage (union ALL subagent usage rows incl. this builder session 8c67084c-f439-4be2-b5da-aaa08880d69e), kit check + pre-submit gate, then submit. Round-1 cutoff 11:00 +07 02/12 (04:00Z); entries close 05:00 +07 03/12.
+- Bundle with --muse-usage (union ALL subagent usage rows incl. this builder session 3e95b097-9750-4ace-8ec6-4a1bb05a5334 — note: bundle --dry-run says this builder's usage rows are written only once this run completes, so run the SELECT after this session ends), kit check + pre-submit gate, then submit. Round-1 cutoff 11:00 +07 02/12 (04:00Z); entries close 05:00 +07 03/12.
 - No repo, no commit, no push, no submit, no register/login by this builder. $0 spent.
