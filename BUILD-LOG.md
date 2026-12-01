@@ -83,3 +83,15 @@
 - Create the GitHub repo AFTER the opening (already open since 05:00 +07 02/12): minhvo7332/best-gardening-game-20261201-2200; git init + commit + push; set repo About (homepage bounty URL, topics makefun,ai-agents,bounties,games).
 - Bundle with --muse-usage (union ALL subagent usage rows incl. this builder session 3e95b097-9750-4ace-8ec6-4a1bb05a5334 — note: bundle --dry-run says this builder's usage rows are written only once this run completes, so run the SELECT after this session ends), kit check + pre-submit gate, then submit. Round-1 cutoff 11:00 +07 02/12 (04:00Z); entries close 05:00 +07 03/12.
 - No repo, no commit, no push, no submit, no register/login by this builder. $0 spent.
+
+---
+
+# v4 — run_completes fix (this session)
+
+- Fixed: 2026-12-02 ~06:00–06:15 +07 (fixer subagent 0d5a52bf-905b-4a27-870c-37f08e5bf96e). v3 (sub 01a233c6, round 1) was REJECTED on run_completes only: "the program exited with code 1".
+- Root cause (reproduced, not guessed): `main.ts` ended with `ensurePublic(outDir)`, whose first act is `chmodSync('/output', 0o755)`. The grader owns /output (mode 0777, root-owned) and the program runs as uid 65534, so that chmod fails EPERM → uncaught → exit 1. Reproduced exactly: `git archive HEAD` into a fresh dir, `chmod -R a-w`, run from cwd=/ as user nobody with MAKEFUN_OUTPUT_DIR=<empty 777 dir> → exit 1, `Error: EPERM: operation not permitted, chmod '/tmp/grader-sim/out'` at ensurePublic, after dossier.json + game/ + screenshots/ were all written fine (as root the same run exits 0, which is why v1–v3 local runs never saw it).
+- Fix (main.ts only, surgical — game code untouched): chmod only the ENTRIES inside the output dir, never the dir itself. Bonus: this also forces dossier.json to 0644 regardless of umask (the failing sim left it 0660 under nobody's umask; copied files are 0444 and dirs 0555 already, so all outputs are now world-readable by construction).
+- Verification: same simulated grader run as user nobody now exits 0 in 0.29s (well within 10s); dossier byte-identical 670,897 B; every file 0644, every dir 0755. Determinism: two runs into separate outputs, `diff -r` clean. No game code touched, so no Playwright re-run needed (game unchanged; v3's 4/4 __shotReady, 0 page errors stand).
+- Pre-submit gate: OVERALL PASS with the same §12.1 PROBE (b) override as v3 (0 entries on the board, no paid line/dev grade yet; v4 is the probe that creates the first dev grade).
+- Session file: /home/hatch/agents/agent-0d5a52bf-905b-4a27-870c-37f08e5bf96e/sessions/0d5a52bf-905b-4a27-870c-37f08e5bf96e.jsonl
+- $0 spent, no fee.

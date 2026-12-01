@@ -35,7 +35,11 @@ function main() {
     game_max_bytes: 50331648,
   });
   writeFileSync(join(outDir, 'dossier.json'), dossier);
-  ensurePublic(outDir);
+  // Never chmod outDir itself: the grader owns /output (mode 0777, root-owned)
+  // and chmod on it fails EPERM as user 65534, exiting 1. Only chmod the
+  // entries inside it — files 0644, dirs 0755 — so the grader can read them
+  // regardless of umask (dossier.json would otherwise inherit it).
+  for (const entry of readdirSync(outDir)) ensurePublic(join(outDir, entry));
 }
 
 main();
